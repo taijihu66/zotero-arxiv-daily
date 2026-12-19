@@ -35,7 +35,8 @@ jobs:
         run: |
           export DEBUG=true
           printf "%b\n" "$CUSTOM_CONFIG" > config/custom.yaml
-          if [ "$ARXIV_TEST_PAPER_ID" = "recent-rag" ]; then
+          if [ "$ARXIV_TEST_PAPER_ID" = "recent-rag" ] || [ "$ARXIV_TEST_PAPER_ID" = "rank-rag" ]; then
+            if [ "$ARXIV_TEST_PAPER_ID" = "rank-rag" ]; then export ARXIV_RANK_ONLY=1; fi
             unset DEBUG ARXIV_TEST_PAPER_ID
             uv run src/zotero_arxiv_daily/recent.py executor.debug=false
           else

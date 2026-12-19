@@ -77,9 +77,13 @@ def main(config):
         method = "TF-IDF"
     selected = ranked[:5]
     logger.info("Ranking method: {}", method)
-    client = executor.openai_client.with_options(timeout=75, max_retries=1)
     for p in selected:
         logger.info("Selected {} score {:.4f}", p.url, p.score)
+    import os
+    if os.getenv("ARXIV_RANK_ONLY") == "1":
+        return
+    client = executor.openai_client.with_options(timeout=25, max_retries=0)
+    for p in selected:
         p.generate_tldr(client, config.llm)
         p.translate_abstract(client, config.llm)
         if not p.abstract_zh:
