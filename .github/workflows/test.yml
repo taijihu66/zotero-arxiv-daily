@@ -35,6 +35,9 @@ jobs:
         run: |
           export DEBUG=true
           printf "%b\n" "$CUSTOM_CONFIG" > config/custom.yaml
-          echo "Use custom config: "
-          cat config/custom.yaml
-          uv run src/zotero_arxiv_daily/main.py
+          if [ "$ARXIV_TEST_PAPER_ID" = "recent-rag" ]; then
+            unset DEBUG ARXIV_TEST_PAPER_ID
+            uv run src/zotero_arxiv_daily/recent.py executor.debug=false
+          else
+            uv run src/zotero_arxiv_daily/main.py
+          fi
