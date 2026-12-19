@@ -1,6 +1,11 @@
 name: Test
 on:
   workflow_dispatch:
+    inputs:
+      arxiv_paper_id:
+        description: Optional arXiv paper ID for a targeted test
+        required: false
+        type: string
 
 jobs:
   calculate-and-send:
@@ -26,6 +31,7 @@ jobs:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           OPENAI_API_BASE: ${{ secrets.OPENAI_API_BASE }}
           CUSTOM_CONFIG: ${{ vars.CUSTOM_CONFIG }}
+          ARXIV_TEST_PAPER_ID: ${{ inputs.arxiv_paper_id }}
         run: |
           export DEBUG=true
           printf "%b\n" "$CUSTOM_CONFIG" > config/custom.yaml

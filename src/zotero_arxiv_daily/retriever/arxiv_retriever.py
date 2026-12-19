@@ -23,6 +23,7 @@ T = TypeVar("T")
 DOWNLOAD_TIMEOUT = (10, 60)
 PDF_EXTRACT_TIMEOUT = 180
 TAR_EXTRACT_TIMEOUT = 180
+DEFAULT_TEST_PAPER_ID = "2605.00529"
 
 HTML_TAG_PATTERN = re.compile(
     r"</?(?:p|a|span|div|b|i|strong|em|br|hr|h[1-6]|ul|ol|li|sub|sup|table|tr|td|th)\b(?:\s+[^>]*)?/?>",
@@ -214,7 +215,21 @@ class ArxivRetriever(BaseRetriever):
         if self.config.source.arxiv.category is None:
             raise ValueError("category must be specified for arxiv.")
 
+    def _retrieve_test_paper(self, paper_id: str) -> list[ArxivResult]:
+        logger.info(f"Fetching arXiv test paper {paper_id} by ID")
+        client = arxiv.Client(page_size=1, delay_seconds=3, num_retries=2)
+        search = arxiv.Search(id_list=[paper_id], max_results=1)
+        papers = list(client.results(search))
+        if not papers or not papers[0].summary.strip():
+            raise RuntimeError(f"arXiv did not return an abstract for test paper {paper_id}")
+        return papers
+
     def _retrieve_raw_papers(self) -> list[ArxivResult]:
+        if self.config.executor.debug:
+            test_paper_id = os.getenv("ARXIV_TEST_PAPER_ID", "").strip()
+            if test_paper_id:
+                return self._retrieve_test_paper(test_paper_id)
+
         query = '+'.join(self.config.source.arxiv.category)
         include_cross_list = self.config.source.arxiv.get("include_cross_list", False)
         rss_url = f"https://rss.arxiv.org/atom/{query}"
@@ -262,6 +277,8 @@ class ArxivRetriever(BaseRetriever):
             if i.get("arxiv_announce_type", "new") in allowed_announce_types
         ]
         if self.config.executor.debug:
+            if not target_entries:
+                return self._retrieve_test_paper(DEFAULT_TEST_PAPER_ID)
             target_entries = target_entries[:10]
 
         seen_paper_ids = set()
