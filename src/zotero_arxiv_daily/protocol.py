@@ -48,6 +48,34 @@ class Paper:
     tldr: Optional[str] = None
     affiliations: Optional[list[str]] = None
     score: Optional[float] = None
+    abstract_zh: Optional[str] = None
+
+    def translate_abstract(self, openai_client: OpenAI, llm_params: dict) -> None:
+        if not self.abstract.strip():
+            return
+
+        try:
+            translation = _request_llm(
+                openai_client,
+                llm_params,
+                [
+                    {
+                        "role": "system",
+                        "content": (
+                            "Translate the supplied academic abstract into Simplified Chinese. "
+                            "Preserve the complete meaning, technical terms, numbers, and equations. "
+                            "Return only the translation."
+                        ),
+                    },
+                    {"role": "user", "content": self.abstract},
+                ],
+            )
+            if translation and translation.strip():
+                self.abstract_zh = translation.strip()
+            else:
+                logger.warning(f"Empty abstract translation for {self.url}")
+        except Exception as exc:
+            logger.warning(f"Failed to translate abstract for {self.url}: {exc}")
 
     def _generate_tldr_with_llm(self, openai_client:OpenAI,llm_params:dict) -> str:
         lang = llm_params.get('language', 'English')

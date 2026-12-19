@@ -1,4 +1,5 @@
 from .protocol import Paper
+from html import escape
 import math
 
 
@@ -52,7 +53,31 @@ def get_empty_html():
   """
   return block_template
 
-def get_block_html(title:str, authors:str, rate:str, tldr:str, pdf_url:str, affiliations:str=None):
+def get_block_html(
+    title: str,
+    authors: str,
+    rate: str,
+    tldr: str,
+    pdf_url: str,
+    affiliations: str | None = None,
+    *,
+    abstract: str = "",
+    abstract_zh: str | None = None,
+):
+    abstract_rows = ""
+    if abstract.strip():
+        abstract_rows = """
+    <tr>
+        <td style="font-size: 14px; color: #333; padding: 8px 0;" lang="en">
+            <strong>English Abstract</strong><br>{english}
+        </td>
+    </tr>
+    <tr>
+        <td style="font-size: 14px; color: #333; padding: 8px 0;" lang="zh-Hans">
+            <strong>中文摘要</strong><br>{chinese}
+        </td>
+    </tr>
+""".format(english=escape(abstract), chinese=escape(abstract_zh or "中文译文暂不可用。"))
     block_template = """
     <table border="0" cellpadding="0" cellspacing="0" width="100%" style="font-family: Arial, sans-serif; border: 1px solid #ddd; border-radius: 8px; padding: 16px; background-color: #f9f9f9;">
     <tr>
@@ -77,7 +102,7 @@ def get_block_html(title:str, authors:str, rate:str, tldr:str, pdf_url:str, affi
             <strong>TLDR:</strong> {tldr}
         </td>
     </tr>
-
+    {abstract_rows}
     <tr>
         <td style="padding: 8px 0;">
             <a href="{pdf_url}" style="display: inline-block; text-decoration: none; font-size: 14px; font-weight: bold; color: #fff; background-color: #d9534f; padding: 8px 16px; border-radius: 4px;">PDF</a>
@@ -85,7 +110,10 @@ def get_block_html(title:str, authors:str, rate:str, tldr:str, pdf_url:str, affi
     </tr>
 </table>
 """
-    return block_template.format(title=title, authors=authors,rate=rate, tldr=tldr, pdf_url=pdf_url, affiliations=affiliations)
+    return block_template.format(
+        title=title, authors=authors, rate=rate, tldr=tldr, pdf_url=pdf_url,
+        affiliations=affiliations, abstract_rows=abstract_rows,
+    )
 
 def get_stars(score:float):
     full_star = '<span class="full-star">⭐</span>'
@@ -125,7 +153,10 @@ def render_email(papers:list[Paper]) -> str:
                 affiliations += ', ...'
         else:
             affiliations = 'Unknown Affiliation'
-        parts.append(get_block_html(p.title, authors, rate, p.tldr, p.pdf_url, affiliations))
+        parts.append(get_block_html(
+            p.title, authors, rate, p.tldr, p.pdf_url, affiliations,
+            abstract=p.abstract, abstract_zh=p.abstract_zh,
+        ))
 
     content = '<br>' + '</br><br>'.join(parts) + '</br>'
     return framework.replace('__CONTENT__', content)
