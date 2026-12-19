@@ -217,12 +217,24 @@ class ArxivRetriever(BaseRetriever):
 
     def _retrieve_test_paper(self, paper_id: str) -> list[ArxivResult]:
         logger.info(f"Fetching arXiv test paper {paper_id} by ID")
-        client = arxiv.Client(page_size=1, delay_seconds=3, num_retries=2)
-        search = arxiv.Search(id_list=[paper_id], max_results=1)
-        papers = list(client.results(search))
-        if not papers or not papers[0].summary.strip():
-            raise RuntimeError(f"arXiv did not return an abstract for test paper {paper_id}")
-        return papers
+        response = requests.get(
+            "https://export.arxiv.org/api/query",
+            params={"id_list": paper_id, "max_results": 1},
+            timeout=(10, 30),
+        )
+        response.raise_for_status()
+        feed = feedparser.parse(response.content)
+        expected_id = paper_id.removeprefix("arXiv:")
+        for entry in feed.entries:
+            result_id = entry.id.partition("/abs/")[2]
+            if result_id == expected_id or re.fullmatch(re.escape(expected_id) + r"v\d+", result_id):
+                entry.id = result_id
+                if entry.get("authors"):
+                    entry.author = ""
+                result = _entry_to_arxiv_result(entry)
+                if result.summary:
+                    return [result]
+        raise RuntimeError(f"arXiv did not return an abstract for test paper {paper_id}")
 
     def _retrieve_raw_papers(self) -> list[ArxivResult]:
         if self.config.executor.debug:
@@ -299,11 +311,13 @@ class ArxivRetriever(BaseRetriever):
         authors = [a.name for a in raw_paper.authors]
         abstract = raw_paper.summary
         pdf_url = raw_paper.pdf_url
-        full_text = extract_text_from_tar(raw_paper)
-        if full_text is None:
-            full_text = extract_text_from_html(raw_paper)
-        if full_text is None:
-            full_text = extract_text_from_pdf(raw_paper)
+        full_text = None
+        if not (self.config.executor.debug and os.getenv("ARXIV_TEST_PAPER_ID", "").strip()):
+            full_text = extract_text_from_tar(raw_paper)
+            if full_text is None:
+                full_text = extract_text_from_html(raw_paper)
+            if full_text is None:
+                full_text = extract_text_from_pdf(raw_paper)
         return Paper(
             source=self.name,
             title=title,

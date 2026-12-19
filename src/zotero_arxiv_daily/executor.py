@@ -11,6 +11,7 @@ from .construct_email import render_email
 from .utils import send_email
 from openai import OpenAI
 from tqdm import tqdm
+import os
 
 
 def normalize_path_patterns(patterns: list[str] | ListConfig | None, config_key: str) -> list[str] | None:
@@ -107,7 +108,18 @@ class Executor:
             all_papers.extend(papers)
         logger.info(f"Total {len(all_papers)} papers retrieved from all sources")
         reranked_papers = []
-        if len(all_papers) > 0:
+        targeted_test = self.config.executor.debug and os.getenv("ARXIV_TEST_PAPER_ID", "").strip()
+        if targeted_test:
+            if len(all_papers) != 1:
+                raise RuntimeError("The targeted test needs exactly one arXiv paper")
+            paper = all_papers[0]
+            paper.tldr = "Skipped for the abstract translation test."
+            client = self.openai_client.with_options(timeout=60, max_retries=0)
+            paper.translate_abstract(client, self.config.llm)
+            if not paper.abstract_zh:
+                raise RuntimeError("The test paper has no Chinese translation. Check the model settings.")
+            reranked_papers = all_papers
+        elif all_papers:
             logger.info("Reranking papers...")
             reranked_papers = self.reranker.rerank(all_papers, corpus)
             reranked_papers = reranked_papers[:self.config.executor.max_paper_num]
